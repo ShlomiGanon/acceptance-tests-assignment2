@@ -2,8 +2,10 @@ package ac.college.projects.bridge;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * TEMPORARY stand-in for the final-project management system, which does not exist yet.
@@ -13,19 +15,26 @@ import java.util.Map;
  */
 public class ProxyBridge implements ProjectSystemBridge {
 
-    private static final String NOT_IMPLEMENTED = "not implemented yet";
+    private static final int THIRD_YEAR = 3;
+    private static final int MAX_STUDENTS_PER_PROJECT = 2;
+    private static final int MAX_PROJECTS_PER_ADVISOR = 4;
 
     private final Map<String, ProjectStatus> statusByProject = new HashMap<>();
+    private final Map<String, List<String>> teamByProject = new HashMap<>();
+    private final Map<String, String> advisorByProject = new HashMap<>();
+    private final Map<String, Integer> yearByStudent = new HashMap<>();
+    private final Set<String> studentsInProjects = new HashSet<>();
+    private final Set<String> advisors = new HashSet<>();
     private int nextProjectNumber = 1;
 
     @Override
     public void registerStudent(String studentId, int yearOfStudy) {
-        // not implemented yet
+        yearByStudent.put(studentId, yearOfStudy);
     }
 
     @Override
     public void registerAdvisor(String advisorName) {
-        // not implemented yet
+        advisors.add(advisorName);
     }
 
     @Override
@@ -59,17 +68,48 @@ public class ProxyBridge implements ProjectSystemBridge {
 
     @Override
     public RegistrationResult registerTeam(String projectCode, List<String> studentIds, String advisorName) {
-        return RegistrationResult.failure(RegistrationFailureReason.OTHER, NOT_IMPLEMENTED);
+        if (!statusByProject.containsKey(projectCode)) {
+            return fail(RegistrationFailureReason.PROJECT_NOT_FOUND, "No project with code " + projectCode);
+        }
+        if (statusByProject.get(projectCode) != ProjectStatus.APPROVED) {
+            return fail(RegistrationFailureReason.PROJECT_NOT_APPROVED, "Project " + projectCode + " is not open for registration");
+        }
+        if (studentIds.isEmpty() || studentIds.size() > MAX_STUDENTS_PER_PROJECT) {
+            return fail(RegistrationFailureReason.TOO_MANY_STUDENTS, "A team has 1 to " + MAX_STUDENTS_PER_PROJECT + " students");
+        }
+        for (String id : studentIds) {
+            if (!Integer.valueOf(THIRD_YEAR).equals(yearByStudent.get(id))) {
+                return fail(RegistrationFailureReason.STUDENT_NOT_ELIGIBLE, "Student " + id + " is not a third-year student");
+            }
+            if (studentsInProjects.contains(id)) {
+                return fail(RegistrationFailureReason.STUDENT_ALREADY_IN_PROJECT, "Student " + id + " already has a project");
+            }
+        }
+        if (!advisors.contains(advisorName)) {
+            return fail(RegistrationFailureReason.ADVISOR_NOT_FOUND, "Unknown advisor " + advisorName);
+        }
+        if (advisorByProject.values().stream().filter(advisorName::equals).count() >= MAX_PROJECTS_PER_ADVISOR) {
+            return fail(RegistrationFailureReason.ADVISOR_QUOTA_EXCEEDED,
+                    advisorName + " already supervises " + MAX_PROJECTS_PER_ADVISOR + " projects");
+        }
+        teamByProject.put(projectCode, List.copyOf(studentIds));
+        advisorByProject.put(projectCode, advisorName);
+        studentsInProjects.addAll(studentIds);
+        return RegistrationResult.success("ACCESS-" + projectCode);
     }
 
     @Override
     public List<String> getProjectTeam(String projectCode) {
-        return List.of(); // not implemented yet
+        return teamByProject.getOrDefault(projectCode, List.of());
     }
 
     @Override
     public String getProjectAdvisor(String projectCode) {
-        return null; // not implemented yet
+        return advisorByProject.get(projectCode);
+    }
+
+    private static RegistrationResult fail(RegistrationFailureReason reason, String message) {
+        return RegistrationResult.failure(reason, message);
     }
 
     private static boolean isBlank(String value) {
