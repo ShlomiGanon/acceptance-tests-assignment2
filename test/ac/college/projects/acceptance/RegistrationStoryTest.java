@@ -1,6 +1,7 @@
 package ac.college.projects.acceptance;
 
 import ac.college.projects.bridge.ProposalDetails;
+import ac.college.projects.bridge.RegistrationFailureReason;
 import ac.college.projects.bridge.RegistrationResult;
 import ac.college.projects.bridge.SubmissionResult;
 import org.junit.jupiter.api.DisplayName;
@@ -13,6 +14,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Story 2: a student registers a team for a published project. */
@@ -45,6 +47,26 @@ class RegistrationStoryTest extends ProjectSystemTest {
         assertEquals(Set.of(DANA_ID, YOSSI_ID), new HashSet<>(getProjectTeam(project)),
                 "the project team should be Dana and Yossi");
         assertEquals("Dr. Cohen", getProjectAdvisor(project));
+    }
+
+    @Test
+    @DisplayName("Registration is rejected when the advisor already supervises 4 projects")
+    void registrationRejectedWhenAdvisorReachedQuota() {
+        // given
+        String project = submitAndApproveProject("Campus parking management system");
+        registerStudent(DANA_ID, THIRD_YEAR);
+        registerStudent(YOSSI_ID, THIRD_YEAR);
+        advisorSupervisingProjects("Dr. Levi", 4);
+
+        // when
+        RegistrationResult result = registerTeam(project, List.of(DANA_ID, YOSSI_ID), "Dr. Levi");
+
+        // then
+        assertFalse(result.successful(), "registration should fail, but was: " + result);
+        assertNull(result.accessCode(), "no access code should be returned");
+        assertEquals(RegistrationFailureReason.ADVISOR_QUOTA_EXCEEDED, result.failureReason());
+        assertNotNull(result.message(), "a failure message should be returned");
+        assertFalse(result.message().isBlank(), "the failure message should not be empty");
     }
 
     // --- setup helpers: every precondition is created through the bridge ---------------
