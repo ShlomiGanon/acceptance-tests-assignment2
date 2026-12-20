@@ -2,6 +2,7 @@ package ac.college.projects.acceptance;
 
 import ac.college.projects.bridge.ProjectStatus;
 import ac.college.projects.bridge.ProposalDetails;
+import ac.college.projects.bridge.ProposalField;
 import ac.college.projects.bridge.SubmissionResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Story 1: a proposer adds a new project proposal. */
@@ -32,6 +34,22 @@ class ProposalStoryTest extends ProjectSystemTest {
         assertNotNull(result.projectCode(), "a project code should be issued");
         assertFalse(result.projectCode().isBlank(), "the project code should not be empty");
         assertEquals(ProjectStatus.UNDER_REVIEW, getProjectStatus(result.projectCode()));
+    }
+
+    @Test
+    @DisplayName("A proposal without an email is not accepted and the email is reported missing")
+    void proposalWithoutEmailIsNotAccepted() {
+        // given
+        registerStudent(DANA_ID, THIRD_YEAR);
+
+        // when
+        SubmissionResult result = submitProposal(danasProposal().email(null).build());
+
+        // then
+        assertFalse(result.accepted(), "proposal without email should not be accepted");
+        assertNull(result.projectCode(), "no project code should be issued");
+        assertTrue(result.missingFields().contains(ProposalField.EMAIL),
+                "email should be reported as missing, but missing fields were: " + result.missingFields());
     }
 
     /** Dana Cohen's proposal with every field filled in correctly. */
