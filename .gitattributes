@@ -1,0 +1,4 @@
+# shell script must keep LF endings to run on Linux/macOS
+run-tests.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
